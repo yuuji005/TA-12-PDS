@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDA Hare–Lynx 1847–1903</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:900px;margin:1.5rem auto;padding:0 1rem;color:#222}
+.row{display:flex;gap:1.5rem;flex-wrap:wrap;align-items:center;margin:.6rem 0}
+canvas{width:100%;height:340px;border:1px solid #ccc;border-radius:6px}
+#info{background:#f4f4f4;padding:.7rem 1rem;border-radius:6px;font-size:.95rem}
+</style></head><body>
+<h2>EDA Time Series: Snowshoe Hare vs Canadian Lynx (1847–1903)</h2>
+<p>Data kulit (pelt) Hudson's Bay Company, Leigh (1968). Satuan: jumlah kulit.</p>
+<div class="row">
+ <label>Resample <select id="rs"><option value="1">1 tahun (asli)</option><option value="3">3 tahun</option><option value="10">10 tahun</option></select></label>
+ <label>Rolling window <input id="w" type="range" min="2" max="20" value="10"> <b id="wv">10</b> th</label>
+ <label><input id="ro" type="checkbox" checked> Rolling mean</label>
+</div>
+<canvas id="c" width="900" height="340"></canvas>
+<div id="info"></div>
+<script>
+const D={"tahun": [1847, 1848, 1849, 1850, 1851, 1852, 1853, 1854, 1855, 1856, 1857, 1858, 1859, 1860, 1861, 1862, 1863, 1864, 1865, 1866, 1867, 1868, 1869, 1870, 1871, 1872, 1873, 1874, 1875, 1876, 1877, 1878, 1879, 1880, 1881, 1882, 1883, 1884, 1885, 1886, 1887, 1888, 1889, 1890, 1891, 1892, 1893, 1894, 1895, 1896, 1897, 1898, 1899, 1900, 1901, 1902, 1903], "hare": [21000, 12000, 24000, 50000, 80000, 80000, 90000, 69000, 80000, 93000, 72000, 27000, 14000, 16000, 38000, 5000, 153000, 145000, 106000, 46000, 23000, 2000, 4000, 8000, 7000, 60000, 46000, 50000, 103000, 87000, 68000, 17000, 10000, 17000, 16000, 15000, 46000, 55000, 137000, 137000, 95000, 37000, 22000, 50000, 54000, 65000, 60000, 81000, 95000, 56000, 18000, 5000, 2000, 15000, 2000, 6000, 45000], "lynx": [49000, 21000, 9000, 7000, 5000, 5000, 11000, 22000, 33000, 33000, 27000, 18000, 8000, 4000, 4000, 4000, 20000, 35000, 68000, 70000, 40000, 22000, 9000, 5000, 4000, 10000, 18000, 19000, 43000, 37000, 22000, 15000, 10000, 8000, 8000, 30000, 52000, 75000, 80000, 33000, 20000, 13000, 7000, 6000, 10000, 20000, 35000, 55000, 40000, 28000, 16000, 5000, 6000, 10000, 21000, 35000, 50000]};
+const $=id=>document.getElementById(id), cv=$('c'), g=cv.getContext('2d');
+const mean=a=>a.reduce((s,v)=>s+v,0)/a.length;
+function resample(y,k){const o=[];for(let i=0;i<y.length;i+=k)o.push(mean(y.slice(i,i+k)));return o}
+function rolling(y,w){return y.map((_,i)=>i<w-1?null:mean(y.slice(i-w+1,i+1)))}
+function corr(a,b){const ma=mean(a),mb=mean(b);let n=0,da=0,db=0;a.forEach((v,i)=>{n+=(v-ma)*(b[i]-mb);da+=(v-ma)**2;db+=(b[i]-mb)**2});return n/Math.sqrt(da*db)}
+function draw(){
+ const k=+$('rs').value,w=+$('w').value; $('wv').textContent=w;
+ const t=D.tahun.filter((_,i)=>i%k==0), S={hare:resample(D.hare,k),lynx:resample(D.lynx,k)};
+ const mx=Math.max(...S.hare,...S.lynx)*1.05, W=cv.width,H=cv.height,p=40;
+ const X=i=>p+(W-2*p)*i/(t.length-1||1), Y=v=>H-p-(H-2*p)*v/mx;
+ g.clearRect(0,0,W,H); g.strokeStyle='#ccc'; g.fillStyle='#555'; g.font='12px sans-serif';
+ for(let j=0;j<=4;j++){const v=mx*j/4;g.beginPath();g.moveTo(p,Y(v));g.lineTo(W-p,Y(v));g.stroke();g.fillText(Math.round(v/1000)+'k',2,Y(v)+4)}
+ t.forEach((y,i)=>{if(i%Math.ceil(t.length/9)==0)g.fillText(y,X(i)-12,H-p+16)});
+ const line=(a,c,d)=>{g.strokeStyle=c;g.lineWidth=d?1.5:2.5;g.setLineDash(d?[5,4]:[]);g.beginPath();let s=0;a.forEach((v,i)=>{if(v==null)return;s?g.lineTo(X(i),Y(v)):g.moveTo(X(i),Y(v));s=1});g.stroke();g.setLineDash([])};
+ line(S.hare,'#2a9d8f'); line(S.lynx,'#e76f51');
+ if($('ro').checked&&k==1){line(rolling(S.hare,w),'#0b5d54',1);line(rolling(S.lynx,w),'#9c3d26',1)}
+ g.fillStyle='#2a9d8f';g.fillText('— Hare',W-140,14);g.fillStyle='#e76f51';g.fillText('— Lynx',W-80,14);
+ $('info').innerHTML='Rata-rata Hare: <b>'+Math.round(mean(D.hare))+'</b> | Lynx: <b>'+Math.round(mean(D.lynx))+'</b> | Korelasi (data asli): <b>'+corr(D.hare,D.lynx).toFixed(3)+'</b><br>Resample 3 tahun menghaluskan derau; 10 tahun (≈ satu siklus) meratakan siklus. Rolling mean hanya tampil pada resolusi 1 tahun.';
+}
+['rs','w','ro'].forEach(id=>$(id).addEventListener('input',draw)); draw();
+</script></body></html>
